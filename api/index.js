@@ -12,14 +12,18 @@ require('dotenv').config()
 const app = express();
 
 const bcryptSalt = bcrypt.genSaltSync(10);
-const jwtSecret = 'aisfohdiofjsidhf309u4noj390'
+const jwtSecret = process.env.JWT_SECRET;
+if (!jwtSecret || Buffer.byteLength(jwtSecret.trim()) < 32) {
+    throw new Error('Set JWT_SECRET to a fresh random secret of at least 32 bytes');
+}
+if (!process.env.MONGO_URL) throw new Error('Set MONGO_URL before starting the API');
 
 app.use(express.json());
 app.use(cookieParser());
 app.use('/uploads', express.static(__dirname+'/uploads'));
 app.use(cors({
     credentials: true,
-    origin: 'http://localhost:5173',
+    origin: process.env.CLIENT_ORIGIN || 'http://localhost:5173',
 }));
 
 mongoose.connect(process.env.MONGO_URL);
@@ -70,7 +74,7 @@ app.get('/profile', (req,res) => {
     const {token} = req.cookies;
     if(token){
         jwt.verify(token, jwtSecret, {} ,async (err, userData) => {
-            if(err) throw err;
+            if (err) return res.clearCookie('token').json(null);
             const {name, email, _id} = await User.findById(userData.id);
 
             res.json({name, email, _id});
